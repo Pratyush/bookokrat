@@ -37,6 +37,9 @@ pub struct RenderState {
 
     /// Render with an alpha channel (transparent mode, Kitty only)
     pub transparent: bool,
+
+    /// Paint a translucent highlight over hyperlink regions
+    pub highlight_links: bool,
 }
 
 impl RenderState {
@@ -54,6 +57,7 @@ impl RenderState {
             black,
             white,
             transparent: false,
+            highlight_links: false,
         }
     }
 
@@ -149,6 +153,19 @@ impl RenderState {
                     vec![]
                 }
             }
+
+            Command::SetHighlightLinks(highlight) => {
+                if self.highlight_links != highlight {
+                    self.highlight_links = highlight;
+                    vec![
+                        Effect::InvalidateCache,
+                        Effect::RenderCurrentPage,
+                        Effect::UpdatePrefetch,
+                    ]
+                } else {
+                    vec![]
+                }
+            }
         }
     }
 
@@ -163,6 +180,7 @@ impl RenderState {
             black: self.black,
             white: self.white,
             transparent: self.transparent,
+            highlight_links: self.highlight_links,
         }
     }
 }
@@ -188,6 +206,8 @@ pub enum Command {
     SetColors { black: i32, white: i32 },
     /// Toggle transparent (alpha) rendering
     SetTransparent(bool),
+    /// Toggle translucent hyperlink-region highlighting
+    SetHighlightLinks(bool),
 }
 
 /// Effects produced by state changes

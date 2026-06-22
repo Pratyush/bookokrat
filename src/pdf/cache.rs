@@ -31,6 +31,8 @@ pub struct CacheKey {
     pub white: i32,
     /// Whether the page was rendered with an alpha channel (transparent mode)
     pub transparent: bool,
+    /// Whether hyperlink regions were highlighted
+    pub highlight_links: bool,
 }
 
 impl CacheKey {
@@ -48,6 +50,7 @@ impl CacheKey {
             black: params.black,
             white: params.white,
             transparent: params.transparent,
+            highlight_links: params.highlight_links,
         }
     }
 }
@@ -141,6 +144,7 @@ mod tests {
             black: 0,
             white: 0xFFFFFF,
             transparent: false,
+            highlight_links: false,
         }
     }
 

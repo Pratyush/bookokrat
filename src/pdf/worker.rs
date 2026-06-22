@@ -32,6 +32,15 @@ const TITLE_LUMA_DARK_MAX: u8 = 90;
 const TITLE_LUMA_LIGHT_MIN: u8 = 180;
 const DJVU_INTERNAL_RENDER_SCALE: u32 = 1;
 
+/// Translucent fill colors painted over hyperlink regions when link
+/// highlighting is enabled. Internal (intra-document) links are tinted green,
+/// external URIs blue. Baked into the rasterized page so the highlight scales
+/// with the rendered resolution; `CacheKey` tracks the toggle so both states
+/// stay cached.
+const LINK_INTERNAL_RGB: (u8, u8, u8) = (0x57, 0xC7, 0x84);
+const LINK_EXTERNAL_RGB: (u8, u8, u8) = (0x5A, 0xA8, 0xFF);
+const LINK_HIGHLIGHT_ALPHA: u16 = 72;
+
 fn align_raster_to_cells(
     page_bounds: (f32, f32),
     mag: f32,
@@ -542,6 +551,10 @@ pub fn render_page(
 
     let line_bounds = extract_line_bounds_merged(&page, spec.mag);
     let link_rects = extract_link_rects(&page, spec.mag);
+
+    if params.highlight_links {
+        apply_link_highlights(&mut pixmap, &link_rects);
+    }
 
     let (pixels, channels) = pixmap_to_pixels(&pixmap, params.transparent)?;
 
@@ -1082,6 +1095,64 @@ fn percentile(values: &[f32], pct: f32) -> Option<f32> {
     let pct = pct.clamp(0.0, 1.0);
     let idx = ((values.len() - 1) as f32 * pct).round() as usize;
     values.get(idx).copied()
+}
+
+/// Alpha-blend a translucent fill over each hyperlink rect, in place on the
+/// rendered pixmap. Rects are in pixmap-pixel space (same `spec.mag` scale as
+/// the pixmap). Handles both RGB (n==3) and RGBA transparent pages (n==4): for
+/// RGBA, the alpha channel is bumped so the highlight stays visible over
+/// otherwise-transparent page areas.
+fn apply_link_highlights(pixmap: &mut Pixmap, rects: &[LinkRect]) {
+    let n = pixmap.n() as usize;
+    if n < 3 || rects.is_empty() {
+        return;
+    }
+
+    let width = pixmap.width() as usize;
+    let height = pixmap.height() as usize;
+    let stride = pixmap.stride() as usize;
+    let has_alpha = pixmap.alpha() && n >= 4;
+    let samples = pixmap.samples_mut();
+
+    let alpha = LINK_HIGHLIGHT_ALPHA;
+    let inv_alpha = 255u16.saturating_sub(alpha);
+    let alpha_byte = alpha.min(255) as u8;
+
+    for rect in rects {
+        let (cr, cg, cb) = match rect.target {
+            LinkTarget::Internal { .. } => LINK_INTERNAL_RGB,
+            LinkTarget::External { .. } => LINK_EXTERNAL_RGB,
+        };
+
+        let x0 = (rect.x0 as usize).min(width);
+        let x1 = (rect.x1 as usize).min(width);
+        let y0 = (rect.y0 as usize).min(height);
+        let y1 = (rect.y1 as usize).min(height);
+        if x0 >= x1 || y0 >= y1 {
+            continue;
+        }
+
+        for y in y0..y1 {
+            let row_start = y * stride;
+            for x in x0..x1 {
+                let p = row_start + x * n;
+                if p + 2 >= samples.len() {
+                    continue;
+                }
+                samples[p] = blend_link_channel(samples[p], cr, alpha, inv_alpha);
+                samples[p + 1] = blend_link_channel(samples[p + 1], cg, alpha, inv_alpha);
+                samples[p + 2] = blend_link_channel(samples[p + 2], cb, alpha, inv_alpha);
+                if has_alpha {
+                    samples[p + 3] = samples[p + 3].max(alpha_byte);
+                }
+            }
+        }
+    }
+}
+
+#[inline]
+fn blend_link_channel(base: u8, top: u8, alpha: u16, inv_alpha: u16) -> u8 {
+    ((u16::from(base) * inv_alpha + u16::from(top) * alpha) / 255) as u8
 }
 
 fn apply_title_color(pixmap: &mut Pixmap, rects: &[TitleRect], inverted: bool) {

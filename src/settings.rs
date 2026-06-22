@@ -149,6 +149,10 @@ pub struct Settings {
     #[serde(default)]
     pub pdf_page_layout_mode: PdfPageLayoutMode,
 
+    /// Paint a translucent highlight over hyperlink regions in PDFs.
+    #[serde(default)]
+    pub pdf_highlight_links: bool,
+
     #[serde(default)]
     pub epub_column_mode: EpubColumnMode,
 
@@ -211,6 +215,7 @@ impl Default for Settings {
             pdf_render_mode: PdfRenderMode::default(),
             pdf_enabled: true,
             pdf_page_layout_mode: PdfPageLayoutMode::default(),
+            pdf_highlight_links: false,
             epub_column_mode: EpubColumnMode::default(),
             pdf_settings_configured: true, // New installs are considered configured
             custom_themes: Vec::new(),
@@ -540,6 +545,10 @@ fn app_managed_key_values(settings: &Settings) -> Vec<(String, String)> {
             },
         ),
         (
+            "pdf_highlight_links".into(),
+            format!("{}", settings.pdf_highlight_links),
+        ),
+        (
             "epub_column_mode".into(),
             match settings.epub_column_mode {
                 EpubColumnMode::Single => "single".into(),
@@ -618,6 +627,10 @@ fn generate_settings_yaml(settings: &Settings) -> String {
         PdfPageLayoutMode::Dual => "dual",
     };
     content.push_str(&format!("pdf_page_layout_mode: {}\n", layout_mode_str));
+    content.push_str(&format!(
+        "pdf_highlight_links: {}\n",
+        settings.pdf_highlight_links
+    ));
     let epub_column_str = match settings.epub_column_mode {
         EpubColumnMode::Single => "single",
         EpubColumnMode::Dual => "dual",
@@ -792,6 +805,13 @@ pub fn set_transparent_background(transparent: bool) {
         settings.transparent_background = transparent;
     }
     save_settings();
+}
+
+pub fn is_pdf_highlight_links() -> bool {
+    SETTINGS
+        .read()
+        .map(|s| s.pdf_highlight_links)
+        .unwrap_or(false)
 }
 
 pub fn get_custom_themes() -> Vec<YamlTheme> {

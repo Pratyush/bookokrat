@@ -35,6 +35,8 @@ pub struct RenderParams {
     /// Render with an alpha channel so undrawn page areas stay transparent
     /// (Kitty graphics only). Composes with theme tinting.
     pub transparent: bool,
+    /// Paint a translucent highlight over hyperlink regions.
+    pub highlight_links: bool,
 }
 
 /// Selection bounds for text extraction (pixel coordinates)

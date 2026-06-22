@@ -1573,6 +1573,11 @@ impl App {
         if use_kitty && crate::settings::is_transparent_background() {
             service.apply_command(crate::pdf::Command::SetTransparent(true));
         }
+        // Link highlighting is baked into the rasterized page, so it works in any
+        // image protocol regardless of transparency.
+        if crate::settings::is_pdf_highlight_links() {
+            service.apply_command(crate::pdf::Command::SetHighlightLinks(true));
+        }
         if let Some(supported) = self.pdf_kitty_delete_range_support {
             pdf_reader.kitty_delete_range_supported = supported;
         }
